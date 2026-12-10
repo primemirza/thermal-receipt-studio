@@ -156,3 +156,35 @@ test('renderer uses thermal simulation for preview (visual mode removed)', async
   assert.ok(!html.includes('id="toggle-thermal-layout"'));
   assert.ok(css.includes('.thermal-layout-preview'));
 });
+
+test('image, qrcode, and barcode preserve align, screenWidth, and map width to encoder options', async () => {
+  const doc = createSampleDocument();
+  doc.paperWidthMm = 58;
+  doc.blocks = [
+    { id: 'img-left', type: 'image', dataUrl: 'data:image/png;base64,AA==', width: 100, align: 'left' },
+    { id: 'qr-right', type: 'qrcode', value: 'https://example.test', width: 180, align: 'right' },
+    { id: 'bc-left', type: 'barcode', value: '123456', width: 220, align: 'left' }
+  ];
+  const layout = createThermalLayout(doc);
+  const [imgOp, qrOp, bcOp] = layout.operations;
+
+  assert.equal(imgOp.align, 'left');
+  assert.equal(imgOp.screenWidth, 100);
+  assert.equal(qrOp.align, 'right');
+  assert.equal(qrOp.screenWidth, 180);
+  assert.equal(bcOp.align, 'left');
+  assert.equal(bcOp.screenWidth, 220);
+
+  await encodeThermalLayout(layout, FakeEncoder, { resolveImage: dataUrl => ({ dataUrl }) });
+  const calls = FakeEncoder.last.calls;
+  const qrIdx = calls.findIndex(c => c[0] === 'qrcode');
+  const bcIdx = calls.findIndex(c => c[0] === 'barcode');
+  const imgIdx = calls.findIndex(c => c[0] === 'image');
+
+  assert.deepEqual(calls[imgIdx - 1], ['align', 'left']);
+  assert.deepEqual(calls[qrIdx - 1], ['align', 'right']);
+  assert.ok(calls[qrIdx][2].size >= 6 && calls[qrIdx][2].size <= 8);
+  assert.deepEqual(calls[bcIdx - 1], ['align', 'left']);
+  assert.equal(calls[bcIdx][3].width, 2);
+  assert.equal(calls[bcIdx][3].text, 'below');
+});
