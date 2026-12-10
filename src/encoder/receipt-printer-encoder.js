@@ -106,30 +106,51 @@ export async function encodeThermalLayout(layout, EncoderClass, options = {}) {
       case 'feed':
         for (let line = 0; line < Math.max(0, Math.min(20, operation.lines || 0)); line += 1) encoder.newline();
         break;
-      case 'qrcode':
+      case 'qrcode': {
+        const align = ALIGNMENTS.has(operation.align) ? operation.align : 'center';
+        // ESC/POS QR module size hanya mendukung 1..8 dots; petakan dari operation.width (dots).
+        const qrSize = operation.width
+          ? Math.max(1, Math.min(8, Math.round(operation.width / 26)))
+          : 5;
         // Tight line spacing agar tidak ada jarak putih berlebih di sekitar kode QR
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_TIGHT);
-        encoder.align('center').qrcode(operation.value, { model: 2, size: 5 });
+        encoder.align(align).qrcode(operation.value, { model: 2, size: qrSize });
         encoder.newline();
         // Kembalikan ke line spacing default untuk konten berikutnya
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_DEFAULT);
         break;
-      case 'barcode':
+      }
+      case 'barcode': {
+        const align = ALIGNMENTS.has(operation.align) ? operation.align : 'center';
+        // ESC/POS barcode module width mendukung 1..3; petakan secara proporsional dari operation.width (dots).
+        const barWidth = operation.width
+          ? (operation.width < 180 ? 1 : operation.width <= 340 ? 2 : 3)
+          : 2;
+        const barHeight = operation.width
+          ? Math.max(32, Math.min(120, Math.round(operation.width * 0.25)))
+          : 64;
         // Tight line spacing agar tidak ada jarak putih berlebih di sekitar barcode
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_TIGHT);
-        encoder.align('center').barcode(operation.value, operation.symbology || 'code128', { width: 2, height: 64 });
+        encoder.align(align).barcode(operation.value, operation.symbology || 'code128', {
+          width: barWidth,
+          height: barHeight,
+          text: 'below'
+        });
         encoder.newline();
         // Kembalikan ke line spacing default untuk konten berikutnya
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_DEFAULT);
         break;
+      }
       case 'image': {
+        const align = ALIGNMENTS.has(operation.align) ? operation.align : 'center';
         const imageData = await toImage(operation, options.resolveImage);
         // Tight line spacing: hilangkan jarak putih atas/bawah akibat default line-spacing printer.
         // Ini adalah teknik yang sama dengan yang dipakai di AplikasiStruk (receiptEscPos.js).
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_TIGHT);
         // Kirim gambar ke encoder. operation.width sudah dikonversi ke printer dots
         // oleh thermal-layout.js (screenPxToPrinterDots) agar ukuran proporsional dengan desain.
-        encoder.align('center').image(imageData, { width: operation.width });
+        const targetWidth = operation.width ? Math.max(1, Math.round(operation.width)) : undefined;
+        encoder.align(align).image(imageData, targetWidth ? { width: targetWidth } : undefined);
         encoder.newline();
         // Kembalikan ke line spacing default untuk konten berikutnya
         if (typeof encoder.raw === 'function') encoder.raw(ESC_LINE_SPACING_DEFAULT);

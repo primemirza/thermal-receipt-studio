@@ -424,8 +424,9 @@ export function createThermalLayout(document, options = {}) {
           operations.push({
             type: 'image',
             dataUrl: block.dataUrl,
-            // Konversi lebar dari piksel layar ke printer dots agar gambar tercetak
-            // proporsional dengan ukurannya di desain kanvas.
+            align: ALIGNMENTS.has(block.align) ? block.align : 'center',
+            // screenWidth dipakai oleh preview layar; width dipakai encoder (printer dots).
+            screenWidth: Math.max(1, Math.round(block.width || 120)),
             width: screenPxToPrinterDots(block.width, document.paperWidthMm),
             alt: block.alt || ''
           });
@@ -435,6 +436,8 @@ export function createThermalLayout(document, options = {}) {
           operations.push({
             type: 'qrcode',
             value: block.value,
+            align: ALIGNMENTS.has(block.align) ? block.align : 'center',
+            screenWidth: Math.max(1, Math.round(block.width || 96)),
             width: screenPxToPrinterDots(block.width || 96, document.paperWidthMm)
           });
           break;
@@ -443,7 +446,9 @@ export function createThermalLayout(document, options = {}) {
           operations.push({
             type: 'barcode',
             value: block.value,
-            width: screenPxToPrinterDots(block.width || 128, document.paperWidthMm),
+            align: ALIGNMENTS.has(block.align) ? block.align : 'center',
+            screenWidth: Math.max(1, Math.round(block.width || 220)),
+            width: screenPxToPrinterDots(block.width || 220, document.paperWidthMm),
             symbology: block.symbology || 'code128'
           });
           break;

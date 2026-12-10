@@ -761,10 +761,11 @@ function renderThermalLayoutPreview(layout, target) {
     }
     if (operation.type === 'image') {
       const line = make('div', 'thermal-layout-line thermal-layout-media');
+      line.style.justifyContent = operation.align === 'right' ? 'flex-end' : operation.align === 'left' ? 'flex-start' : 'center';
       const img = document.createElement('img');
       img.src = operation.dataUrl;
       img.alt = operation.alt || 'Gambar struk';
-      img.style.width = operation.width + 'px';
+      img.style.width = (operation.screenWidth || operation.width) + 'px';
       img.style.maxWidth = '100%';
       line.append(img);
       target.append(line);
@@ -772,7 +773,8 @@ function renderThermalLayoutPreview(layout, target) {
     }
     if (operation.type === 'qrcode' || operation.type === 'barcode') {
       const line = make('div', 'thermal-layout-line thermal-layout-media');
-      line.append(createCodeGraphic({ type: operation.type, value: operation.value, width: operation.width }));
+      line.style.justifyContent = operation.align === 'right' ? 'flex-end' : operation.align === 'left' ? 'flex-start' : 'center';
+      line.append(createCodeGraphic({ type: operation.type, value: operation.value, width: operation.screenWidth || operation.width }));
       target.append(line);
       continue;
     }
@@ -1947,12 +1949,22 @@ $('printer-button').addEventListener('click', async () => {
         img.onload = resolve;
         img.onerror = reject;
       });
+      const naturalW = Math.max(1, img.naturalWidth || 1);
+      const naturalH = Math.max(1, img.naturalHeight || 1);
+      const maxDots = documentModel.paperWidthMm === 80 ? 576 : 384;
+      const targetWidth = operation?.width
+        ? Math.max(1, Math.min(maxDots, Math.round(operation.width)))
+        : Math.min(maxDots, naturalW);
+      const targetHeight = Math.max(1, Math.round((targetWidth * naturalH) / naturalW));
       const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      return ctx.getImageData(0, 0, canvas.width, canvas.height);
+      // Isi latar putih agar area transparan pada PNG tidak tercetak hitam solid
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
+      ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+      return ctx.getImageData(0, 0, targetWidth, targetHeight);
     };
     const escposBytes = await encodeThermalLayout(layoutPlain, ReceiptPrinterEncoder, {
       language: 'esc-pos',
